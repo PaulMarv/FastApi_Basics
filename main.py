@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from model import Product
 from database import session, engine
@@ -69,19 +69,20 @@ def add_product(product: Product, db: Session = Depends(get_db)):
 @app.put("/products/{product_id}")
 def update_product(product_id: int, updated_product: Product, db: Session = Depends(get_db)):
     db_product = db.query(database_models.Product).filter(database_models.Product.id == product_id).first()
-    if db_product:
-        update_data = updated_product.model_dump(exclude_unset=True)
-        update_data.pop("id", None)  # don't allow changing the PK
-        for key, value in update_data.items():
-            setattr(db_product, key, value)
-        db.commit()
+    if  not db_product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    update_data = updated_product.model_dump(exclude_unset=True)
+    update_data.pop("id", None)  # don't allow changing the PK
+    for key, value in update_data.items():
+        setattr(db_product, key, value)
+    db.commit()
     return {"message": "Product updated successfully", "product": updated_product}
         
 @app.delete("/products/{product_id}")
 def delete_product(product_id: int, db: Session = Depends(get_db)):
     db_product = db.query(database_models.Product).filter(database_models.Product.id == product_id).first()
-    if db_product:
-        db.delete(db_product)
-        db.commit()
-        return {"message": "Product deleted successfully"}
-    return {"message": "Product not found"}
+    if not db_product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    db.delete(db_product)
+    db.commit()
+    return {"message": "Product deleted successfully"}
